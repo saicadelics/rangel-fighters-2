@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RANGEL FIGHTERS 2 — Arcade Online</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: #121722;
+      --border: #2a3448;
+      --accent: #ff3b5c;
+      --accent2: #00e5ff;
+      --gold: #ffd166;
+      --text: #f3f6fc;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 15%, #1b2234 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100%, 1024px);
+      aspect-ratio: 16 / 9;
+      background: #0d111a;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 12px 16px auto 16px;
+      display: grid;
+      grid-template-columns: 1fr 88px 1fr;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .fighter-hud { display: flex; flex-direction: column; gap: 5px; }
+    .fighter-hud.p2 { align-items: flex-end; }
+
+    .name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: clamp(12px, 1.7vw, 17px);
+      text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    }
+
+    .hp-bar {
+      width: 100%;
+      height: 18px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 2px solid rgba(255,255,255,0.25);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff3b5c, #ffd166);
+      transition: width 0.08s linear;
+    }
+
+    .p2 .hp-fill {
+      margin-left: auto;
+      background: linear-gradient(270deg, #00e5ff, #72efdd);
+    }
+
+    .rounds { display: flex; gap: 5px; }
+    .pip {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      background: transparent;
+    }
+    .pip.won { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+
+    .timer {
+      text-align: center;
+      font-size: clamp(22px, 3.2vw, 36px);
+      font-weight: 900;
+      color: var(--gold);
+      text-shadow: 0 3px 0 #000, 0 0 14px rgba(255, 209, 102, 0.45);
+    }
+
+    .ko-text {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 14px;
+      background: rgba(5, 7, 12, 0.58);
+      z-index: 10;
+      text-align: center;
+    }
+
+    .ko-text.active { display: flex; }
+
+    .ko-text h1 {
+      margin: 0;
+      font-size: clamp(44px, 9vw, 96px);
+      font-weight: 950;
+      font-style: italic;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      text-shadow: 0 6px 0 #000, 0 0 32px rgba(255, 59, 92, 0.7);
+    }
+
+    .overlay-select {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 12, 20, 0.92);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 20px;
+      z-index: 12;
+    }
+
+    .overlay-select.hidden { display: none; }
+
+    .roster {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(110px, 1fr));
+      gap: 10px;
+      width: min(100%, 760px);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .card:hover { transform: translateY(-2px); }
+    .card.p1-pick { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255,59,92,0.35); }
+    .card.p2-pick { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(0,229,255,0.35); }
+    .card.p1-pick.p2-pick { border-color: var(--gold); }
+
+    .online-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+
+    .online-bar input {
+      background: #090b10;
+      color: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      width: 150px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .controls-bar {
+      width: min(100%, 1024px);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #b8c4d9;
+    }
+
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: #ff6b84;
+      color: #fff;
+    }
+
+    button.cyan {
+      background: #0b4f6c;
+      border-color: var(--accent2);
+      color: #e6fbff;
+    }
+
+    .touch-pads {
+      display: none;
+      width: min(100%, 1024px);
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pad { display: flex; gap: 8px; }
+    .pad button { width: 54px; height: 54px; font-size: 13px; border-radius: 10px; }
+
+    @media (max-width: 760px) {
+      .roster { grid-template-columns: repeat(2, 1fr); }
+      .touch-pads { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="hud">
+      <div class="fighter-hud p1">
+        <div class="name-row">
+          <span id="p1-name">IGOR</span>
+          <div class="rounds" id="p1-rounds"></div>
+        </div>
+        <div class="hp-bar"><div class="hp-fill" id="p1-hp"></div></div>
+      </div>
+
+      <div class="timer" id="timer">99</div>
+
+      <div class="fighter-hud p2">
+        <div class="name-row">
+          <div class="rounds" id="p2-rounds"></div>
+          <span id="p2-name">RANGEL</span>
+        </div>
+        <div class="hp-bar"><div class="hp-fill" id="p2-hp"></div></div>
+      </div>
+    </div>
+
+    <canvas id="game" width="1024" height="576"></canvas>
+
+    <div class="ko-text" id="ko-overlay">
+      <h1 id="ko-title">K.O.</h1>
+      <div style="display:flex; gap:10px;">
+        <button class="primary" id="btn-rematch">Revanche</button>
+        <button id="btn-roster">Trocar Lutadores</button>
+      </div>
+    </div>
+
+    <div class="overlay-select" id="select-overlay">
+      <h2 style="margin:0; letter-spacing:0.1em; text-transform:uppercase;">Rangel Fighters 2</h2>
+      <div style="font-size:13px; color:#b8c4d9;">
+        Clique para escolher <strong>P1</strong> (vermelho) e <strong>P2</strong> (ciano)
+      </div>
+      <div class="roster" id="roster"></div>
+
+      <div class="online-bar">
+        <input id="room-input" placeholder="CÓDIGO DA SALA" value="ARENA1" maxlength="12" />
+        <button class="cyan" id="btn-online">Conectar Online</button>
+        <span id="net-status" style="font-size:12px; color:#ffd166;">Offline</span>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button id="btn-mode">P2: CPU</button>
+        <button class="primary" id="btn-start">Lutar (Local)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <div><strong>P1 / Online:</strong> A/D mover, W pular, F soco, G chute</div>
+    <div><strong>P2 Local:</strong> ←/→ mover, ↑ pular, K soco, L chute</div>
+  </div>
+
+  <div class="touch-pads">
+    <div class="pad">
+      <button data-key="KeyA">◀</button>
+      <button data-key="KeyD">▶</button>
+      <button data-key="KeyW">▲</button>
+    </div>
+    <div class="pad">
+      <button data-key="KeyF">P</button>
+      <button data-key="KeyG">K</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const ROSTER = [
+      { id: 'igor', name: 'Igor', color: '#ff3b5c', accent: '#ffd166', speed: 5.2, power: 11 },
+      { id: 'rangel', name: 'Rangel', color: '#00e5ff', accent: '#4361ee', speed: 4.9, power: 12 },
+      { id: 'shadow', name: 'Shadow', color: '#9b5de5', accent: '#f15bb5', speed: 5.8, power: 10 },
+      { id: 'viper', name: 'Viper', color: '#06d6a0', accent: '#118ab2', speed: 5.4, power: 11.5 }
+    ];
+
+    const GROUND_Y = 486;
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const keys = {};
+    let p1Idx = 0;
+    let p2Idx = 1;
+    let p2IsCpu = true;
+    let roundTimer = 99;
+    let hitstop = 0;
+    let shake = 0;
+    let phase = 'select'; // 'select' | 'fight' | 'ko'
+
+    // Estado de rede (Socket.IO)
+    const socket = typeof io !== 'undefined' ? io() : null;
+    let netRole = null; // 'p1' | 'p2' | null
+    let remoteP2Keys = {};
+    const netStatus = document.getElementById('net-status');
+
+    const makeFighter = (spec, x, facing) => ({
+      spec,
+      x,
+      y: GROUND_Y,
+      vx: 0,
+      vy: 0,
+      facing,
+      hp: 100,
+      wins: 0,
+      attack: null,
+      hurtTimer: 0,
+      blocking: false,
+      animTime: 0
+    });
+
+    let p1 = makeFighter(ROSTER[0], 280, 1);
+    let p2 = makeFighter(ROSTER[1], 744, -1);
+
+    const rosterEl = document.getElementById('roster');
+    const selectOverlay = document.getElementById('select-overlay');
+    const koOverlay = document.getElementById('ko-overlay');
+    const koTitle = document.getElementById('ko-title');
+
+    function renderRoster() {
+      rosterEl.innerHTML = '';
+      ROSTER.forEach((f, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card' + (idx === p1Idx ? ' p1-pick' : '') + (idx === p2Idx ? ' p2-pick' : '');
+        card.innerHTML = `<div style="font-weight:900; color:${f.color}">${f.name}</div><div style="font-size:11px; opacity:.75; margin-top:4px;">SPD ${f.speed} · PWR ${f.power}</div>`;
+        card.onclick = () => {
+          if (idx === p1Idx && !p2IsCpu) p2Idx = idx;
+          else if (rosterEl.dataset.turn === 'p2') p2Idx = idx;
+          else {
+            p1Idx = idx;
+            rosterEl.dataset.turn = 'p2';
+          }
+          renderRoster();
+        };
+        rosterEl.appendChild(card);
+      });
+    }
+
+    function updateHud() {
+      document.getElementById('p1-name').textContent = p1.spec.name;
+      document.getElementById('p2-name').textContent = p2.spec.name;
+      document.getElementById('p1-hp').style.width = `${Math.max(0, p1.hp)}%`;
+      document.getElementById('p2-hp').style.width = `${Math.max(0, p2.hp)}%`;
+      document.getElementById('timer').textContent = Math.ceil(roundTimer);
+
+      const renderPips = (elId, wins) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = [0, 1].map(i => `<span class="pip ${i < wins ? 'won' : ''}"></span>`).join('');
+      };
+      renderPips('p1-rounds', p1.wins);
+      renderPips('p2-rounds', p2.wins);
+    }
+
+    function startMatch(resetWins = true) {
+      const w1 = resetWins ? 0 : p1.wins;
+      const w2 = resetWins ? 0 : p2.wins;
+      p1 = makeFighter(ROSTER[p1Idx], 280, 1);
+      p2 = makeFighter(ROSTER[p2Idx], 744, -1);
+      p1.wins = w1;
+      p2.wins = w2;
+      roundTimer = 99;
+      phase = 'fight';
+      selectOverlay.classList.add('hidden');
+      koOverlay.classList.remove('active');
+      rosterEl.dataset.turn = 'p1';
+      updateHud();
+    }
+
+    function startAttack(f, type) {
+      if (f.attack || f.hurtTimer > 0) return;
+      const isKick = type === 'kick';
+      f.attack = {
+        type,
+        timer: 0,
+        duration: isKick ? 24 : 16,
+        hitDone: false,
+        dmg: f.spec.power * (isKick ? 1.25 : 0.9),
+        reach: isKick ? 105 : 82,
+        kb: isKick ? 14 : 8
+      };
+    }
+
+    function stepCpu() {
+      const dx = p1.x - p2.x;
+      const dist = Math.abs(dx);
+      p2.facing = dx >= 0 ? 1 : -1;
+
+      if (p2.attack || p2.hurtTimer > 0) return;
+
+      if (dist > 110) {
+        p2.vx = p2.facing * (p2.spec.speed * 0.78);
+        p2.blocking = false;
+      } else {
+        p2.vx = 0;
+        const r = Math.random();
+        if (p1.attack && r < 0.35) {
+          p2.blocking = true;
+        } else if (r < 0.08) {
+          startAttack(p2, Math.random() < 0.5 ? 'punch' : 'kick');
+        }
+      }
+    }
+
+    function updateFighter(f, other) {
+      f.animTime += 0.16;
+      if (f.hurtTimer > 0) f.hurtTimer--;
+
+      if (f.attack) {
+        f.attack.timer++;
+        const activeStart = f.attack.duration * 0.35;
+        const activeEnd = f.attack.duration * 0.72;
+
+        if (!f.attack.hitDone && f.attack.timer >= activeStart && f.attack.timer <= activeEnd) {
+          const hitX = f.x + f.facing * (f.attack.reach * 0.65);
+          const hitY = f.y - (f.attack.type === 'kick' ? 75 : 105);
+          const withinX = Math.abs(hitX - other.x) < f.attack.reach * 0.65;
+          const withinY = Math.abs(hitY - (other.y - 85)) < 68;
+
+          if (withinX && withinY) {
+            f.attack.hitDone = true;
+            const blocked = other.blocking && other.facing !== f.facing;
+            const dmg = blocked ? f.attack.dmg * 0.2 : f.attack.dmg;
+            other.hp -= dmg;
+            other.vx = f.facing * (blocked ? f.attack.kb * 0.45 : f.attack.kb);
+            other.hurtTimer = blocked ? 6 : 12;
+            hitstop = blocked ? 2 : 5;
+            shake = blocked ? 3 : 8;
+          }
+        }
+
+        if (f.attack.timer >= f.attack.duration) f.attack = null;
+      }
+
+      f.x += f.vx;
+      f.vx *= 0.78;
+      f.x = Math.max(60, Math.min(canvas.width - 60, f.x));
+
+      f.vy += 0.85;
+      f.y += f.vy;
+      if (f.y >= GROUND_Y) {
+        f.y = GROUND_Y;
+        f.vy = 0;
+      }
+    }
+
+    function checkRoundEnd() {
+      if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
+        phase = 'ko';
+        let winner = null;
+        if (p1.hp > p2.hp) { p1.wins++; winner = p1; }
+        else if (p2.hp > p1.hp) { p2.wins++; winner = p2; }
+
+        if (p1.wins >= 2 || p2.wins >= 2) {
+          koTitle.textContent = winner ? `${winner.spec.name.toUpperCase()} VENCEU!` : 'EMPATE';
+        } else {
+          koTitle.textContent = 'K.O.';
+        }
+        koOverlay.classList.add('active');
+        updateHud();
+      }
+    }
+
+    function drawArena() {
+      const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      grad.addColorStop(0, '#12192b');
+      grad.addColorStop(1, '#261c3d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+
+      ctx.fillStyle = '#191d28';
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+      ctx.fillStyle = '#ff3b5c';
+      ctx.fillRect(0, GROUND_Y, canvas.width, 4);
+    }
+
+    function drawFighter(f) {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 38, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.scale(f.facing, 1);
+      const bob = Math.sin(f.animTime) * 3;
+      const flash = f.hurtTimer > 0 && f.hurtTimer % 2 === 0;
+
+      ctx.strokeStyle = flash ? '#fff' : '#dce3f0';
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10, -56);
+      ctx.lineTo(-18, 0);
+      if (f.attack && f.attack.type === 'kick') {
+        ctx.moveTo(10, -56);
+        ctx.lineTo(84, -68);
+      } else {
+        ctx.moveTo(10, -56);
+        ctx.lineTo(20, 0);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = flash ? '#fff' : f.spec.color;
+      ctx.fillRect(-24, -116 + bob, 48, 62);
+
+      ctx.strokeStyle = flash ? '#fff' : f.spec.accent;
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(8, -104 + bob);
+      if (f.attack && f.attack.type === 'punch') {
+        ctx.lineTo(74, -104 + bob);
+      } else if (f.blocking) {
+        ctx.lineTo(28, -124 + bob);
+      } else {
+        ctx.lineTo(30, -82 + bob);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = flash ? '#fff' : '#f2c6a0';
+      ctx.beginPath();
+      ctx.arc(0, -138 + bob, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function loop() {
+      // Quando é P2 online, apenas renderiza o estado vindo do P1
+      if (netRole !== 'p2') {
+        if (hitstop > 0) {
+          hitstop--;
+        } else if (phase === 'fight') {
+          p1.blocking = false;
+          p2.blocking = false;
+
+          if (!p1.attack && p1.hurtTimer === 0) {
+            if (keys['KeyA']) { p1.vx = -p1.spec.speed; p1.blocking = p1.facing === 1; }
+            if (keys['KeyD']) { p1.vx = p1.spec.speed; p1.blocking = p1.facing === -1; }
+            if (keys['KeyW'] && p1.y >= GROUND_Y) p1.vy = -16.5;
+            if (keys['KeyF']) startAttack(p1, 'punch');
+            if (keys['KeyG']) startAttack(p1, 'kick');
+          }
+
+          if (netRole === 'p1') {
+            if (!p2.attack && p2.hurtTimer === 0) {
+              if (remoteP2Keys.left) { p2.vx = -p2.spec.speed; p2.blocking = p2.facing === 1; }
+              if (remoteP2Keys.right) { p2.vx = p2.spec.speed; p2.blocking = p2.facing === -1; }
+              if (remoteP2Keys.up && p2.y >= GROUND_Y) p2.vy = -16.5;
+              if (remoteP2Keys.punch) startAttack(p2, 'punch');
+              if (remoteP2Keys.kick) startAttack(p2, 'kick');
+            }
+          } else if (p2IsCpu) {
+            stepCpu();
+          } else if (!p2.attack && p2.hurtTimer === 0) {
+            if (keys['ArrowLeft']) { p2.vx = -p2.spec.speed; p2.blocking = p2.facing === 1; }
+            if (keys['ArrowRight']) { p2.vx = p2.spec.speed; p2.blocking = p2.facing === -1; }
+            if (keys['ArrowUp'] && p2.y >= GROUND_Y) p2.vy = -16.5;
+            if (keys['KeyK']) startAttack(p2, 'punch');
+            if (keys['KeyL']) startAttack(p2, 'kick');
+          }
+
+          if (Math.abs(p1.x - p2.x) > 16) {
+            p1.facing = p2.x >= p1.x ? 1 : -1;
+            if (!p2IsCpu || netRole === 'p1') p2.facing = p1.x >= p2.x ? 1 : -1;
+          }
+
+          updateFighter(p1, p2);
+          updateFighter(p2, p1);
+          roundTimer = Math.max(0, roundTimer - 1 / 60);
+          checkRoundEnd();
+          updateHud();
+        }
+      } else {
+        p1.animTime += 0.16;
+        p2.animTime += 0.16;
+      }
+
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        shake *= 0.82;
+      }
+      drawArena();
+      drawFighter(p1);
+      drawFighter(p2);
+      ctx.restore();
+
+      requestAnimationFrame(loop);
+    }
+
+    // Eventos de teclado e toque
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    document.querySelectorAll('.touch-pads button').forEach(btn => {
+      const code = btn.dataset.key;
+      const down = e => { e.preventDefault(); keys[code] = true; };
+      const up = e => { e.preventDefault(); keys[code] = false; };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+    });
+
+    // Botões de UI
+    document.getElementById('btn-mode').onclick = e => {
+      p2IsCpu = !p2IsCpu;
+      e.target.textContent = `P2: ${p2IsCpu ? 'CPU' : 'Humano'}`;
+    };
+
+    document.getElementById('btn-start').onclick = () => {
+      netRole = null;
+      netStatus.textContent = 'Offline';
+      startMatch(true);
+    };
+
+    document.getElementById('btn-rematch').onclick = () => {
+      const matchOver = p1.wins >= 2 || p2.wins >= 2;
+      if (socket && netRole === 'p2') {
+        socket.emit('match-event', { type: 'rematch', resetWins: matchOver });
+        return;
+      }
+      startMatch(matchOver);
+    };
+
+    document.getElementById('btn-roster').onclick = () => {
+      phase = 'select';
+      koOverlay.classList.remove('active');
+      selectOverlay.classList.remove('hidden');
+      renderRoster();
+    };
+
+    // Eventos Socket.IO
+    if (socket) {
+      document.getElementById('btn-online').onclick = () => {
+        const room = document.getElementById('room-input').value.trim() || 'ARENA1';
+        socket.emit('join-room', room);
+        netStatus.textContent = 'Conectando...';
+      };
+
+      socket.on('role', ({ role, roomId }) => {
+        netRole = role;
+        p2IsCpu = false;
+        netStatus.textContent = role === 'p1'
+          ? `Sala ${roomId} (P1) — aguardando P2`
+          : `Sala ${roomId} (P2) — conectado`;
+      });
+
+      socket.on('room-ready', () => {
+        netStatus.textContent = `Oponente conectado (${(netRole || '').toUpperCase()})`;
+        if (netRole === 'p1') startMatch(true);
+      });
+
+      socket.on('room-full', () => {
+        netStatus.textContent = 'Sala cheia!';
+      });
+
+      socket.on('peer-left', () => {
+        netStatus.textContent = 'Oponente desconectou';
+      });
+
+      socket.on('p2-input', (inputs) => {
+        remoteP2Keys = inputs || {};
+      });
+
+      socket.on('match-event', (payload) => {
+        if (netRole === 'p1' && payload?.type === 'rematch') {
+          startMatch(!!payload.resetWins);
+        }
+      });
+
+      socket.on('state-sync', (state) => {
+        if (netRole !== 'p2') return;
+        if (typeof state.p1Idx === 'number' && ROSTER[state.p1Idx]) {
+          p1Idx = state.p1Idx;
+          p1.spec = ROSTER[p1Idx];
+        }
+        if (typeof state.p2Idx === 'number' && ROSTER[state.p2Idx]) {
+          p2Idx = state.p2Idx;
+          p2.spec = ROSTER[p2Idx];
+        }
+        p1.x = state.p1.x; p1.y = state.p1.y; p1.hp = state.p1.hp; p1.wins = state.p1.wins;
+        p1.facing = state.p1.facing; p1.attack = state.p1.attack; p1.hurtTimer = state.p1.hurtTimer; p1.blocking = state.p1.blocking;
+        p2.x = state.p2.x; p2.y = state.p2.y; p2.hp = state.p2.hp; p2.wins = state.p2.wins;
+        p2.facing = state.p2.facing; p2.attack = state.p2.attack; p2.hurtTimer = state.p2.hurtTimer; p2.blocking = state.p2.blocking;
+        roundTimer = state.roundTimer;
+        phase = state.phase;
+        if (phase === 'ko') {
+          koTitle.textContent = state.koText;
+          koOverlay.classList.add('active');
+        } else {
+          koOverlay.classList.remove('active');
+        }
+        selectOverlay.classList.toggle('hidden', phase !== 'select');
+        updateHud();
+      });
+
+      setInterval(() => {
+        if (netRole === 'p2') {
+          socket.emit('p2-input', {
+            left: !!(keys['ArrowLeft'] || keys['KeyA']),
+            right: !!(keys['ArrowRight'] || keys['KeyD']),
+            up: !!(keys['ArrowUp'] || keys['KeyW']),
+            punch: !!(keys['KeyK'] || keys['KeyF']),
+            kick: !!(keys['KeyL'] || keys['KeyG'])
+          });
+        } else if (netRole === 'p1') {
+          socket.emit('state-sync', {
+            p1Idx,
+            p2Idx,
+            p1: { x: p1.x, y: p1.y, hp: p1.hp, wins: p1.wins, facing: p1.facing, attack: p1.attack, hurtTimer: p1.hurtTimer, blocking: p1.blocking },
+            p2: { x: p2.x, y: p2.y, hp: p2.hp, wins: p2.wins, facing: p2.facing, attack: p2.attack, hurtTimer: p2.hurtTimer, blocking: p2.blocking },
+            roundTimer,
+            phase,
+            koText: koTitle.textContent
+          });
+        }
+      }, 33);
+    } else {
+      netStatus.textContent = 'Sem servidor (modo local)';
+    }
+
+    renderRoster();
+    updateHud();
+    loop();
+  </script>
+</body>
+</html>
