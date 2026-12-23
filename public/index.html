@@ -344,10 +344,46 @@
   <script>
     const ROSTER = [
       { id: 'igor', name: 'Igor', color: '#ff3b5c', accent: '#ffd166', speed: 5.4, power: 11, specialName: 'FIREBALL' },
-      { id: 'rangel', name: 'Rangel', color: '#00e5ff', accent: '#4361ee', speed: 5.0, power: 12, specialName: 'SONIC WAVE' },
+      { id: 'felipe', name: 'Felipe', color: '#06d6a0', accent: '#00e5ff', speed: 5.2, power: 12, specialName: 'SONIC WAVE' },
       { id: 'shadow', name: 'Shadow', color: '#9b5de5', accent: '#f15bb5', speed: 6.0, power: 10, specialName: 'SHADOW ORB' },
-      { id: 'viper', name: 'Viper', color: '#06d6a0', accent: '#118ab2', speed: 5.5, power: 11.5, specialName: 'VENOM SPEAR' }
+      { id: 'viper', name: 'Viper', color: '#f77f00', accent: '#fcbf49', speed: 5.5, power: 11.5, specialName: 'VENOM SPEAR' }
     ];
+
+    const SPRITES = { igor: {}, felipe: {} };
+    function loadChromaSprite(charId, stateName, src) {
+      const img = new Image();
+      img.onload = () => {
+        const off = document.createElement('canvas');
+        off.width = img.width;
+        off.height = img.height;
+        const octx = off.getContext('2d');
+        octx.drawImage(img, 0, 0);
+        const imgData = octx.getImageData(0, 0, off.width, off.height);
+        const d = imgData.data;
+        const bgR = d[0], bgG = d[1], bgB = d[2];
+        for (let i = 0; i < d.length; i += 4) {
+          const dr = d[i] - bgR;
+          const dg = d[i + 1] - bgG;
+          const db = d[i + 2] - bgB;
+          const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+          if (dist < 58) {
+            d[i + 3] = 0;
+          } else if (dist < 82) {
+            d[i + 3] = Math.round(((dist - 58) / 24) * 255);
+          }
+        }
+        octx.putImageData(imgData, 0, 0);
+        SPRITES[charId][stateName] = off;
+      };
+      img.src = src;
+    }
+
+    ['idle', 'punch', 'kick', 'jump_kick', 'crouch'].forEach(st => {
+      loadChromaSprite('igor', st, `/sprites/igor/${st}.jpg`);
+    });
+    ['idle', 'punch', 'kick', 'jump_kick', 'crouch', 'block', 'special'].forEach(st => {
+      loadChromaSprite('felipe', st, `/sprites/felipe/${st}.jpg`);
+    });
 
     const GROUND_Y = 486;
     const canvas = document.getElementById('game');
@@ -731,10 +767,43 @@
       ctx.fill();
 
       ctx.scale(f.facing, 1);
-      const isMoving = Math.abs(f.vx) > 0.6 && f.y >= GROUND_Y;
-      const walkSwing = isMoving ? Math.sin(f.animTime * 1.8) * 14 : 0;
       const bob = f.crouching ? 34 : Math.sin(f.animTime) * 3;
       const flash = f.hurtTimer > 0 && f.hurtTimer % 2 === 0;
+
+      const charSprites = SPRITES[f.spec.id];
+      if (charSprites) {
+        let stateKey = 'idle';
+        if (f.attack) {
+          if (f.attack.type === 'special' && charSprites.special) stateKey = 'special';
+          else if (f.attack.air && charSprites.jump_kick) stateKey = 'jump_kick';
+          else if (f.attack.type === 'kick' && charSprites.kick) stateKey = 'kick';
+          else if (f.attack.type === 'punch' && charSprites.punch) stateKey = 'punch';
+        } else if (f.crouching && charSprites.crouch) {
+          stateKey = 'crouch';
+        } else if (f.blocking && charSprites.block) {
+          stateKey = 'block';
+        }
+
+        const sprite = charSprites[stateKey] || charSprites.idle;
+        if (sprite) {
+          const targetH = f.crouching ? 155 : 195;
+          const targetW = (sprite.width / sprite.height) * targetH;
+          if (flash) ctx.filter = 'brightness(2.2)';
+          ctx.drawImage(sprite, -targetW / 2, -targetH + 14, targetW, targetH);
+          ctx.filter = 'none';
+          ctx.restore();
+
+          if (f.combo >= 2 && f.comboTimer > 0) {
+            ctx.save();
+            ctx.font = '900 22px system-ui, sans-serif';
+            ctx.fillStyle = '#ffd166';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${f.combo} HITS!`, f.x, f.y - 195);
+            ctx.restore();
+          }
+          return;
+        }
+      }
 
       // Pernas
       ctx.strokeStyle = flash ? '#fff' : '#dce3f0';
