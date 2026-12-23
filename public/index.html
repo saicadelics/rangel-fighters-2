@@ -30,7 +30,6 @@
       gap: 10px;
       padding: 10px;
       overflow: hidden;
-      touch-action: none;
     }
 
     .stage {
@@ -270,10 +269,23 @@
     }
 
     @media (max-width: 900px), (hover: none) and (pointer: coarse) {
-      .roster { grid-template-columns: repeat(2, 1fr); }
+      body { padding: 6px; gap: 6px; justify-content: flex-start; }
+      .roster { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      .card { padding: 6px; font-size: 12px; }
+      .overlay-select {
+        justify-content: flex-start;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 10px;
+        gap: 8px;
+      }
+      .overlay-select h2 { font-size: 16px; }
+      .online-bar { padding: 6px 8px; gap: 6px; }
+      .online-bar input { width: 110px; padding: 6px 8px; font-size: 12px; }
+      button { padding: 6px 10px; font-size: 12px; }
       .stage { max-height: 68dvh; }
       .controls-bar { display: none; }
-      .touch-pads { display: flex; }
+      .touch-pads { display: flex; margin-top: auto; padding-bottom: 6px; }
     }
   </style>
 </head>
@@ -1016,12 +1028,20 @@
 
     document.querySelectorAll('.touch-pads button').forEach(btn => {
       const code = btn.dataset.key;
-      const down = e => { e.preventDefault(); keys[code] = true; };
-      const up = e => { e.preventDefault(); keys[code] = false; };
-      btn.addEventListener('pointerdown', down);
-      btn.addEventListener('pointerup', up);
-      btn.addEventListener('pointercancel', up);
-      btn.addEventListener('pointerleave', up);
+      const press = e => {
+        e.preventDefault();
+        keys[code] = true;
+      };
+      const release = e => {
+        e.preventDefault();
+        keys[code] = false;
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
     });
 
     // Botões de UI
