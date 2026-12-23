@@ -229,10 +229,10 @@ function loadSprites(){
           for(let i = 0; i < d.length; i += 4){
             const dr = d[i] - bgR, dg = d[i+1] - bgG, db = d[i+2] - bgB;
             const dist = Math.sqrt(dr*dr + dg*dg + db*db);
-            if(dist < 52){
+            if(dist < 82){
               d[i+3] = 0;
-            } else if(dist < 78){
-              d[i+3] = Math.round(((dist - 52) / 26) * 255);
+            } else if(dist < 108){
+              d[i+3] = Math.round(((dist - 82) / 26) * 255);
             }
           }
           octx.putImageData(imgData, 0, 0);
@@ -276,45 +276,136 @@ function makeFighter(kind, x, face){
 }
 
 // ========== DRAW ==========
+function drawCruiseShip(x, y, scale, dir){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir * scale, scale);
+  // casco
+  ctx.fillStyle = '#1d2d44';
+  ctx.beginPath();
+  ctx.moveTo(-110, 0); ctx.lineTo(120, 0); ctx.lineTo(95, 24); ctx.lineTo(-100, 24);
+  ctx.closePath(); ctx.fill();
+  // faixa
+  ctx.fillStyle = '#ff3b5c';
+  ctx.fillRect(-102, 4, 208, 4);
+  // convés branco
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(-85, -18, 175, 18);
+  ctx.fillRect(-68, -32, 132, 14);
+  ctx.fillRect(-42, -44, 78, 12);
+  // janelinhas
+  ctx.fillStyle = '#38bdf8';
+  for(let wx = -74; wx <= 74; wx += 14) ctx.fillRect(wx, -13, 8, 5);
+  for(let wx = -56; wx <= 50; wx += 14) ctx.fillRect(wx, -27, 8, 5);
+  // chaminé
+  ctx.fillStyle = '#ff525e';
+  ctx.fillRect(-20, -60, 18, 16);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-20, -64, 18, 5);
+  ctx.restore();
+}
+
+function drawPalm(x, y, flip){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flip, 1);
+  ctx.strokeStyle = '#5c3a21';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(22, -130, 48, -240);
+  ctx.stroke();
+  ctx.fillStyle = '#2d6a4f';
+  [-0.9, -0.35, 0.25, 0.85, 1.4].forEach(ang => {
+    ctx.save();
+    ctx.translate(48, -240);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(42, 0, 48, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
 function drawBg(){
-  const g = ctx.createLinearGradient(0,0,0,720);
-  g.addColorStop(0,'#152536'); g.addColorStop(.58,'#2e3f50');
-  g.addColorStop(.59,'#1a2430'); g.addColorStop(1,'#070b12');
-  ctx.fillStyle=g; ctx.fillRect(0,0,1280,720);
+  const t = Date.now() * 0.001;
+  // Céu tropical
+  const sky = ctx.createLinearGradient(0, 0, 0, 390);
+  sky.addColorStop(0, '#0ea5e9');
+  sky.addColorStop(0.65, '#7dd3fc');
+  sky.addColorStop(1, '#fde68a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1280, 390);
 
-  // lights
-  for(let i=0;i<12;i++){
-    ctx.fillStyle = i%2 ? '#4a6075' : '#9bb4c8';
-    ctx.globalAlpha=.1;
-    ctx.fillRect(i*110+30,60,5,260);
-  }
-  ctx.globalAlpha=1;
+  // Sol
+  ctx.fillStyle = '#fef08a';
+  ctx.shadowColor = '#facc15';
+  ctx.shadowBlur = 40;
+  ctx.beginPath(); ctx.arc(980, 120, 52, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
 
-  // crowd dots
-  for(let row=0;row<4;row++)
-    for(let i=0;i<70;i++){
-      const x=i*19+(row%2)*8, y=340+row*36;
-      ctx.fillStyle=['#a8c4d0','#d4b06a','#7d91a8'][i%3];
-      ctx.globalAlpha=.1+((i*5+row)%4)*.03;
-      ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2); ctx.fill();
+  // Nuvens
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  [[180, 95, 1], [540, 75, 1.2], [820, 145, 0.85]].forEach(([cx, cy, s]) => {
+    const ox = ((cx + t * 8) % 1420) - 100;
+    ctx.beginPath();
+    ctx.arc(ox, cy, 26*s, 0, Math.PI*2);
+    ctx.arc(ox+26*s, cy-10*s, 32*s, 0, Math.PI*2);
+    ctx.arc(ox+56*s, cy, 24*s, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Mar
+  const sea = ctx.createLinearGradient(0, 360, 0, 515);
+  sea.addColorStop(0, '#0284c7');
+  sea.addColorStop(1, '#06b6d4');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, 360, 1280, 155);
+
+  // Navios cruzeiros passando no horizonte
+  const ship1X = ((t * 24) % 1600) - 180;
+  const ship2X = 1460 - ((t * 15) % 1680);
+  drawCruiseShip(ship1X, 372, 0.85, 1);
+  drawCruiseShip(ship2X, 392, 0.62, -1);
+
+  // Ondinhas no mar
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 2;
+  for(let y = 415; y < 505; y += 22){
+    ctx.beginPath();
+    for(let x = 0; x <= 1280; x += 40){
+      const wy = y + Math.sin(x * 0.02 + t * 2.5 + y) * 3;
+      if(x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
     }
-  ctx.globalAlpha=1;
+    ctx.stroke();
+  }
 
-  // fence
-  ctx.strokeStyle='#6a8094'; ctx.globalAlpha=.22; ctx.lineWidth=2.5;
-  for(let x=0;x<1280;x+=40){ ctx.beginPath(); ctx.moveTo(x,280); ctx.lineTo(x,600); ctx.stroke(); }
-  for(let y=310;y<600;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(1280,y); ctx.stroke(); }
-  ctx.globalAlpha=1;
+  // Areia da praia
+  const sand = ctx.createLinearGradient(0, 505, 0, 720);
+  sand.addColorStop(0, '#fde047');
+  sand.addColorStop(0.25, '#eab308');
+  sand.addColorStop(1, '#a16207');
+  ctx.fillStyle = sand;
+  ctx.fillRect(0, 505, 1280, 215);
 
-  // floor
-  ctx.fillStyle='#0f1720'; ctx.fillRect(0,600,1280,120);
-  ctx.strokeStyle='#5a7085'; ctx.lineWidth=3;
-  ctx.beginPath(); ctx.moveTo(0,600); ctx.lineTo(1280,600); ctx.stroke();
+  // Espuma da onda na areia
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(0, 503 + Math.sin(t * 2) * 3, 1280, 8);
 
-  ctx.fillStyle='#8fa3b5'; ctx.globalAlpha=.2;
-  ctx.font='900 34px system-ui'; ctx.textAlign='center';
-  ctx.fillText('RANGEL FIGHTERS',640,685);
-  ctx.globalAlpha=1;
+  // Palmeiras nas laterais
+  drawPalm(55, 535, 1);
+  drawPalm(1225, 535, -1);
+
+  // Linha do chão de luta
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 600); ctx.lineTo(1280, 600); ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.font = '900 34px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('RANGEL FIGHTERS', 640, 685);
 }
 
 function spriteFor(f){
