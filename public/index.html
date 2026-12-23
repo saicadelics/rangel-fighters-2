@@ -204,7 +204,28 @@ function loadSprites(){
   return Promise.all(Object.keys(SPRITE_DATA).map(k=>{
     return new Promise(res=>{
       const im = new Image();
-      im.onload = ()=>{ imgs[k]=im; res(); };
+      im.onload = ()=>{
+        const off = document.createElement('canvas');
+        off.width = im.width;
+        off.height = im.height;
+        const octx = off.getContext('2d');
+        octx.drawImage(im, 0, 0);
+        const imgData = octx.getImageData(0, 0, off.width, off.height);
+        const d = imgData.data;
+        const bgR = d[0], bgG = d[1], bgB = d[2];
+        for(let i = 0; i < d.length; i += 4){
+          const dr = d[i] - bgR, dg = d[i+1] - bgG, db = d[i+2] - bgB;
+          const dist = Math.sqrt(dr*dr + dg*dg + db*db);
+          if(dist < 52){
+            d[i+3] = 0;
+          } else if(dist < 78){
+            d[i+3] = Math.round(((dist - 52) / 26) * 255);
+          }
+        }
+        octx.putImageData(imgData, 0, 0);
+        imgs[k] = off;
+        res();
+      };
       im.onerror = ()=>res();
       im.src = SPRITE_DATA[k];
     });
