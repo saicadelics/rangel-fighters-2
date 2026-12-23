@@ -355,11 +355,11 @@
     const ROSTER = [
       { id: 'igor', name: 'Igor', color: '#ff3b5c', accent: '#ffd166', speed: 5.4, power: 11, specialName: 'FIREBALL' },
       { id: 'felipe', name: 'Felipe', color: '#06d6a0', accent: '#00e5ff', speed: 5.2, power: 12, specialName: 'SONIC WAVE' },
-      { id: 'shadow', name: 'Shadow', color: '#9b5de5', accent: '#f15bb5', speed: 6.0, power: 10, specialName: 'SHADOW ORB' },
-      { id: 'viper', name: 'Viper', color: '#f77f00', accent: '#fcbf49', speed: 5.5, power: 11.5, specialName: 'VENOM SPEAR' }
+      { id: 'joazin', name: 'Joazin', color: '#e63946', accent: '#a8dadc', speed: 5.8, power: 11, specialName: 'TACTICAL BLAST' },
+      { id: 'pedrinho', name: 'Pedrinho', color: '#3a86ff', accent: '#8ecae6', speed: 5.6, power: 11.5, specialName: 'BLUE WAVE' }
     ];
 
-    const SPRITES = { igor: {}, felipe: {} };
+    const SPRITES = { igor: {}, felipe: {}, joazin: {}, pedrinho: {} };
     function loadChromaSprite(charId, stateName, src) {
       const img = new Image();
       img.onload = () => {
@@ -394,6 +394,8 @@
     ['idle', 'punch', 'kick', 'jump_kick', 'crouch', 'block', 'special'].forEach(st => {
       loadChromaSprite('felipe', st, `/sprites/felipe/${st}.jpg`);
     });
+    loadChromaSprite('joazin', 'idle', '/sprites/joazin/idle.jpg');
+    loadChromaSprite('pedrinho', 'idle', '/sprites/pedrinho/idle.jpg');
 
     const GROUND_Y = 486;
     const canvas = document.getElementById('game');
